@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 export type PatternKey =
-  | "sequential-global"
-  | "parallel-global"
-  | "parallel-local";
+  | 'sequential-global'
+  | 'parallel-global'
+  | 'parallel-local';
 
 type DiagramProps = {
   title: string;
@@ -14,8 +14,8 @@ type DiagramProps = {
 function DiagramFrame({ title, subtitle, children }: DiagramProps) {
   return (
     <div className="diagram">
-      <div style={{ display: "grid", gap: 4, marginBottom: 10 }}>
-        <div style={{ fontWeight: 750, letterSpacing: "-0.01em" }}>{title}</div>
+      <div style={{ display: 'grid', gap: 4, marginBottom: 10 }}>
+        <div style={{ fontWeight: 750, letterSpacing: '-0.01em' }}>{title}</div>
         <div className="muted" style={{ fontSize: 13 }}>
           {subtitle}
         </div>
@@ -95,11 +95,11 @@ function Arrow({
 }
 
 export function PatternDiagram({ pattern }: { pattern: PatternKey }) {
-  if (pattern === "sequential-global") {
+  if (pattern === 'sequential-global') {
     return (
       <DiagramFrame
         title="Pattern 1 — Sequential calls + global loading"
-        subtitle="Total time ≈ 3 calls × 2s = ~6s; user sees nothing until the end."
+        subtitle="Total time ≈ 3 calls × 2000ms each = ~6000ms; user sees nothing until the end."
       >
         <svg
           viewBox="0 0 740 220"
@@ -165,15 +165,85 @@ export function PatternDiagram({ pattern }: { pattern: PatternKey }) {
             fill="rgba(236,72,153,0.22)"
           />
         </svg>
+
+        <div
+          style={{
+            marginTop: 20,
+            padding: 14,
+            background: 'rgba(0,0,0,0.25)',
+            borderRadius: 12,
+            border: '1px solid rgba(255,255,255,0.08)',
+          }}
+        >
+          <div
+            style={{
+              fontWeight: 700,
+              marginBottom: 8,
+              color: 'rgba(255,255,255,0.9)',
+            }}
+          >
+            Coupling & Cohesion Analysis
+          </div>
+          <pre
+            style={{
+              fontSize: 11,
+              lineHeight: 1.5,
+              margin: 0,
+              color: 'rgba(255,255,255,0.75)',
+              fontFamily: 'ui-monospace, monospace',
+              overflowX: 'auto',
+            }}
+          >{`┌─────────────────────────────────────────────┐
+│         Frontend (UI) [BLOCKED]             │
+└──────────────────┬──────────────────────────┘
+                   │ Sequential dependency chain
+                   │
+          ┌────────▼────────┐
+          │  API: Countries │ (2000ms)
+          └────────┬────────┘
+                   │ waits for completion
+                   │
+          ┌────────▼────────┐
+          │  API: Genders   │ (2000ms)
+          └────────┬────────┘
+                   │ waits for completion
+                   │
+          ┌────────▼────────┐
+          │  API: Codes     │ (2000ms)
+          └────────┬────────┘
+                   ▼
+           [UI finally renders]
+           Total: ~6000ms`}</pre>
+          <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
+            <div className="muted">
+              <strong style={{ color: 'rgba(236,72,153,0.9)' }}>
+                Coupling:
+              </strong>{' '}
+              <span style={{ color: 'rgba(236,72,153,0.9)' }}>
+                Extremely High
+              </span>{' '}
+              — UI and each API are interdependent in a waterfall chain. Each
+              API call cannot start until the previous one completes.
+            </div>
+            <div className="muted" style={{ marginTop: 6 }}>
+              <strong style={{ color: 'rgba(251,191,36,0.9)' }}>
+                Cohesion:
+              </strong>{' '}
+              <span style={{ color: 'rgba(251,191,36,0.9)' }}>Low</span> — The
+              three APIs are unrelated to each other but artificially
+              serialized, creating unnecessary dependencies.
+            </div>
+          </div>
+        </div>
       </DiagramFrame>
     );
   }
 
-  if (pattern === "parallel-global") {
+  if (pattern === 'parallel-global') {
     return (
       <DiagramFrame
         title="Pattern 2 — Promise.all + global loading"
-        subtitle="Total time ≈ max(2s,2s,2s) = ~2s; still blocks the whole page."
+        subtitle="Total time ≈ max(2000ms, 2000ms, 2000ms) = ~2000ms; still blocks the whole page."
       >
         <svg
           viewBox="0 0 740 240"
@@ -244,6 +314,69 @@ export function PatternDiagram({ pattern }: { pattern: PatternKey }) {
             Global spinner
           </text>
         </svg>
+
+        <div
+          style={{
+            marginTop: 20,
+            padding: 14,
+            background: 'rgba(0,0,0,0.25)',
+            borderRadius: 12,
+            border: '1px solid rgba(255,255,255,0.08)',
+          }}
+        >
+          <div
+            style={{
+              fontWeight: 700,
+              marginBottom: 8,
+              color: 'rgba(255,255,255,0.9)',
+            }}
+          >
+            Coupling & Cohesion Analysis
+          </div>
+          <pre
+            style={{
+              fontSize: 11,
+              lineHeight: 1.5,
+              margin: 0,
+              color: 'rgba(255,255,255,0.75)',
+              fontFamily: 'ui-monospace, monospace',
+              overflowX: 'auto',
+            }}
+          >{`┌─────────────────────────────────────────────┐
+│         Frontend (UI) [BLOCKED]             │
+└────┬──────────────┬──────────────┬──────────┘
+     │ Parallel     │ Parallel     │ Parallel
+     │              │              │
+┌────▼──────┐  ┌───▼────────┐  ┌──▼──────────┐
+│Countries  │  │  Genders   │  │    Codes    │
+│ (2000ms)  │  │  (2000ms)  │  │  (2000ms)   │
+└────┬──────┘  └───┬────────┘  └──┬──────────┘
+     │             │              │
+     └─────────────┴──────────────┘
+                   │
+                   ▼
+          [UI finally renders]
+          Total: ~2000ms`}</pre>
+          <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
+            <div className="muted">
+              <strong style={{ color: 'rgba(251,146,60,0.9)' }}>
+                Coupling:
+              </strong>{' '}
+              <span style={{ color: 'rgba(251,146,60,0.9)' }}>Medium-High</span>{' '}
+              — UI still waits for all APIs to complete, but they run
+              independently in parallel. Better than Pattern 1, but still blocks
+              the user.
+            </div>
+            <div className="muted" style={{ marginTop: 6 }}>
+              <strong style={{ color: 'rgba(251,191,36,0.9)' }}>
+                Cohesion:
+              </strong>{' '}
+              <span style={{ color: 'rgba(251,191,36,0.9)' }}>Medium</span> —
+              APIs are independent of each other, but the UI treats them as a
+              single atomic unit (all-or-nothing).
+            </div>
+          </div>
+        </div>
       </DiagramFrame>
     );
   }
@@ -251,7 +384,7 @@ export function PatternDiagram({ pattern }: { pattern: PatternKey }) {
   return (
     <DiagramFrame
       title="Pattern 3 — Promise.all + local loading per dropdown"
-      subtitle="Total time to fully ready ≈ ~2s, but user can see the form immediately."
+      subtitle="UI renders in milliseconds (~0ms). APIs load in background (~2s total)."
     >
       <svg
         viewBox="0 0 740 250"
@@ -311,6 +444,83 @@ export function PatternDiagram({ pattern }: { pattern: PatternKey }) {
           This is a UX design decision, not only a performance decision.
         </text>
       </svg>
+
+      <div
+        style={{
+          marginTop: 20,
+          padding: 14,
+          background: 'rgba(0,0,0,0.25)',
+          borderRadius: 12,
+          border: '1px solid rgba(255,255,255,0.08)',
+        }}
+      >
+        <div
+          style={{
+            fontWeight: 700,
+            marginBottom: 8,
+            color: 'rgba(255,255,255,0.9)',
+          }}
+        >
+          Coupling & Cohesion Analysis
+        </div>
+        <pre
+          style={{
+            fontSize: 11,
+            lineHeight: 1.5,
+            margin: 0,
+            color: 'rgba(255,255,255,0.75)',
+            fontFamily: 'ui-monospace, monospace',
+            overflowX: 'auto',
+          }}
+        >{`┌─────────────────────────────────────────────┐
+│   Frontend (UI) [RENDERS IMMEDIATELY]      │
+│                                             │
+│ ┌───────────┐  ┌───────────┐  ┌──────────┐│
+│ │Country ▼  │  │ Gender ▼  │  │ Code  ▼  ││
+│ │[loading…] │  │[loading…] │  │[loading…]││
+│ └─────┬─────┘  └─────┬─────┘  └────┬─────┘│
+└───────┼──────────────┼─────────────┼───────┘
+        │ Independent  │ Independent │ Independent
+        │              │             │
+   ┌────▼─────┐   ┌───▼──────┐  ┌──▼────────┐
+   │Countries │   │ Genders  │  │   Codes   │
+   │ (2000ms) │   │ (2000ms) │  │ (2000ms)  │
+   └────┬─────┘   └───┬──────┘  └──┬────────┘
+        │             │             │
+        └─────────────┴─────────────┘
+        Each dropdown updates independently
+        UI render time: ~0-50ms
+        APIs complete: ~2000ms (in background)`}</pre>
+        <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
+          <div className="muted">
+            <strong style={{ color: 'rgba(34,197,94,0.9)' }}>Coupling:</strong>{' '}
+            <span style={{ color: 'rgba(34,197,94,0.9)' }}>Low</span> — Each
+            dropdown is loosely coupled to its own API. The UI doesn't wait;
+            components are independent. No interdependencies between APIs or
+            between UI and all APIs.
+          </div>
+          <div className="muted" style={{ marginTop: 6 }}>
+            <strong style={{ color: 'rgba(34,197,94,0.9)' }}>Cohesion:</strong>{' '}
+            <span style={{ color: 'rgba(34,197,94,0.9)' }}>High</span> — Each
+            component independently manages its own loading state and data.
+            Clear separation of concerns; each part is self-contained.
+          </div>
+          <div
+            className="muted"
+            style={{
+              marginTop: 8,
+              padding: 8,
+              background: 'rgba(34,197,94,0.1)',
+              borderRadius: 6,
+            }}
+          >
+            <strong>⚡ Key Benefit:</strong> UI renders in milliseconds (not
+            seconds). The user can start filling out name and mobile fields
+            immediately while dropdowns load in the background. Perceived
+            performance is drastically improved.
+          </div>
+        </div>
+      </div>
     </DiagramFrame>
   );
 }

@@ -15,11 +15,6 @@ type LoadState = {
   codes: boolean;
 };
 
-function formatSeconds(ms: number | null) {
-  if (ms == null) return "—";
-  return `${(ms / 1000).toFixed(2)}s`;
-}
-
 function patternMeta(pattern: PatternKey) {
   if (pattern === "sequential-global") {
     return {
@@ -91,6 +86,7 @@ export default function PatternDemoPage({ pattern }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const [timeToReadyMs, setTimeToReadyMs] = useState<number | null>(null);
+  const [timeToInteractiveMs, setTimeToInteractiveMs] = useState<number | null>(null);
   const startTimeRef = useRef<number>(0);
 
   const runIdRef = useRef(0);
@@ -138,6 +134,7 @@ export default function PatternDemoPage({ pattern }: Props) {
     setCodes([]);
     setError(null);
     setTimeToReadyMs(null);
+  setTimeToInteractiveMs(null);
 
     setLoads({ countries: true, genders: true, codes: true });
 
@@ -209,6 +206,13 @@ export default function PatternDemoPage({ pattern }: Props) {
 
     // parallel-local
     setGlobalLoading(false);
+
+    // UI should be visible immediately in Pattern 3; capture first-paint time in ms.
+    requestAnimationFrame(() => {
+      safeSet(() => {
+        setTimeToInteractiveMs(performance.now() - startTimeRef.current);
+      });
+    });
 
     const pc = fetchCountries()
       .then((c) => safeSet(() => setCountries(c)))
@@ -283,9 +287,14 @@ export default function PatternDemoPage({ pattern }: Props) {
   const isBlockingLoading = bootLoading || showGlobalOverlay;
 
   const counterText = useMemo(() => {
+    if (pattern === "parallel-local") {
+      if (timeToInteractiveMs == null) return null;
+      return `UI rendered in ${timeToInteractiveMs.toFixed(0)}ms`;
+    }
+
     if (timeToReadyMs == null) return null;
-    return `Fully ready in ${formatSeconds(timeToReadyMs)}`;
-  }, [timeToReadyMs]);
+    return `Fully ready in ${timeToReadyMs.toFixed(0)}ms`;
+  }, [pattern, timeToReadyMs, timeToInteractiveMs]);
 
   const slides = useMemo(() => {
     const exp = explanationFor(pattern);
